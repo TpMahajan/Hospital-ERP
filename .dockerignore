@@ -1,0 +1,19 @@
+# Keep build contexts small and — more importantly — keep secrets and local state out of images.
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+.env
+.env.*
+!.env.example
+App
+docs
+*.md
+*.pdf
+.deploy
+.vscode
+.idea
+
+# tests are not shipped in images
+Backend/tests

@@ -1,0 +1,15 @@
+{
+  "name": "@hospital-erp/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Constants shared by API and web: permission catalog, role templates, audit events, error codes.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/*.test.js\"",
+    "test:unit": "node --test --test-reporter=spec \"test/*.test.js\""
+  }
+}

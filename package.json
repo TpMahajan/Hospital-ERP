@@ -1,0 +1,51 @@
+{
+  "name": "hospital-erp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hospital ERP \u2014 project-level orchestration only. Applications: Backend/ (API), Frontend/Web/ (React), App/ (Flutter, not an npm project). packages/shared holds the contracts they share.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "Backend",
+    "Frontend/Web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w Backend",
+    "dev:web": "npm run dev -w Frontend/Web",
+    "deps:up": "docker compose up -d mongo",
+    "deps:down": "docker compose down",
+    "setup:env": "node scripts/init-env.mjs",
+    "seed": "npm run seed -w Backend",
+    "test": "npm run test -w packages/shared -w Backend -w Frontend/Web",
+    "test:backend": "npm test -w Backend",
+    "test:web": "npm test -w Frontend/Web",
+    "test:shared": "npm test -w packages/shared",
+    "test:app": "cd App && flutter test",
+    "test:unit": "npm run test:unit -w packages/shared -w Backend -w Frontend/Web",
+    "test:e2e": "npm run test:e2e -w Backend",
+    "lint": "eslint . && prettier --check .",
+    "lint:app": "cd App && flutter analyze",
+    "format": "prettier --write .",
+    "build": "npm run build -w Frontend/Web",
+    "docker:build": "docker build -f Backend/Dockerfile -t hospital-erp-api:local . && docker build -f Frontend/Web/Dockerfile -t hospital-erp-web:local .",
+    "docs:rbac": "node scripts/generate-rbac-matrix.mjs",
+    "docs:rbac:check": "node scripts/generate-rbac-matrix.mjs --check",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:structure": "node scripts/check-structure.mjs",
+    "audit:deps": "npm audit --audit-level=high --omit=dev",
+    "validate": "npm run lint && npm run check:structure && npm run docs:rbac:check && npm run check:secrets && npm audit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.9"
+  }
+}

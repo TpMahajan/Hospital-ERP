@@ -1,0 +1,94 @@
+# Local development stack.
+#   docker compose up -d mongo                 dependencies only (daily development)
+#   docker compose --profile redis up -d       + optional Redis
+#   docker compose --profile s3 up -d          + MinIO (S3-compatible)
+#   docker compose --profile app up --build    full stack in containers (api + web)
+#
+# This file is for DEVELOPMENT. MongoDB/Redis in production are managed per environment
+# (see docs/DEPLOYMENT.md) and are intentionally not part of the application stack.
+name: hospital-erp
+
+services:
+  mongo:
+    image: mongo:8
+    # Single-node replica set so multi-document transactions work exactly as in production.
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    # MongoDB keeps many files open (each collection and index is a file); the 1024 default of some
+    # container runtimes makes mongod abort with "Too many open files". 64000 is MongoDB's recommendation.
+    ulimits:
+      nofile:
+        soft: 64000
+        hard: 64000
+    ports:
+      - '127.0.0.1:27017:27017' # bound to loopback only
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status().ok ? quit(0) : quit(1) } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}); quit(1) }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  redis:
+    profiles: [redis]
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    profiles: [s3]
+    image: minio/minio:latest
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-} # required (>= 8 chars) when using the s3 profile; set it in .env
+    ports:
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
+    volumes:
+      - minio-data:/data
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/hospital_erp?directConnection=true
+      HOST: 0.0.0.0
+      LOG_PRETTY: 'false' # containers log JSON (pino-pretty is a dev-only dependency)
+      TRUST_PROXY: '1' # nginx in front
+      CORS_ALLOWED_ORIGINS: http://localhost:8080
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:4000:4000'
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Frontend/Web/Dockerfile
+    environment:
+      API_UPSTREAM: http://api:4000
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:8080:8080'
+
+volumes:
+  mongo-data:
+  minio-data:

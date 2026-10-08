@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  FLUTTER_VERSION: '3.44.3'
+
+jobs:
+  # ---------------------------------------------------------------- install → lint
+  lint:
+    name: Lint & docs freshness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - name: Generated docs are up to date
+        run: npm run docs:rbac:check
+
+  # ---------------------------------------------------------------- test (API + shared)
+  api:
+    name: API & shared tests (MongoDB replica set + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Start MongoDB as a single-node replica set (transactions must work as in production)
+        run: |
+          docker run -d --name mongo --ulimit nofile=64000:64000 -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "1" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec mongo mongosh --quiet --eval \
+            "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]})"
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "rs.status().myState" 2>/dev/null | grep -q '^1$' && break
+            sleep 2
+          done
+      - name: Unit + integration tests
+        env:
+          TEST_MONGODB_URL: mongodb://localhost:27017
+          TEST_REDIS_URL: redis://localhost:6379
+        run: npm test -w packages/shared -w Backend
+
+  # ---------------------------------------------------------------- test + build (web)
+  web:
+    name: Web tests & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm test -w Frontend/Web
+      - run: npm run build -w Frontend/Web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: Frontend/Web/dist
+          retention-days: 7
+
+  # ---------------------------------------------------------------- mobile
+  mobile:
+    name: Flutter analyze & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: App
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '${{ env.FLUTTER_VERSION }}'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  # ---------------------------------------------------------------- security checks
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Dependency audit (fails on high/critical, including dev dependencies)
+        run: npm audit --audit-level=high
+      - name: Secret scan (built-in rules)
+        run: npm run check:secrets
+      - name: Secret scan (gitleaks over full history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source /repo --no-banner --redact --verbose
+
+  # ---------------------------------------------------------------- docker build + image scan + deploy rehearsal
+  docker:
+    name: Docker build, scan & deploy rehearsal
+    needs: [lint, api, web, mobile, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Backend/Dockerfile
+          load: true
+          tags: hospital-erp-api:local
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Frontend/Web/Dockerfile
+          load: true
+          tags: hospital-erp-web:local
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+      - name: Scan API image (fails on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: hospital-erp-api:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan web image (fails on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: hospital-erp-web:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Images run as non-root
+        run: |
+          test "$(docker run --rm --entrypoint id hospital-erp-api:local -u)" != "0"
+          test "$(docker run --rm --entrypoint id hospital-erp-web:local -u)" != "0"
+      - name: Deploy rehearsal (healthy deploy → broken deploy → automatic rollback)
+        run: ./infrastructure/deploy/rehearse.sh

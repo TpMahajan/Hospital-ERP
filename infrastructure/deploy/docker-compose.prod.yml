@@ -1,0 +1,51 @@
+# Application stack for a single Docker host (EC2) behind an AWS load balancer — the cost-aware
+# starting topology from Tech Stack §17. MongoDB and Redis are NOT here: they are managed services
+# per environment (Atlas / DocumentDB-compatible host, ElastiCache) and reached over the private network.
+#
+# Required environment (set by deploy.sh / the CI deploy job):
+#   API_IMAGE, WEB_IMAGE   registry paths without tag, e.g. ghcr.io/acme/hospital-erp-api
+#   IMAGE_TAG              the release to run (git SHA)
+#   ENV_FILE               path to the API env file on the host (rendered from AWS Secrets Manager;
+#                          never stored in git, never baked into an image)
+name: hospital-erp
+
+services:
+  api:
+    image: ${API_IMAGE:?set API_IMAGE}:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    env_file: ${ENV_FILE:?set ENV_FILE}
+    environment:
+      TRUST_PROXY: ${TRUST_PROXY:-2} # ALB → nginx → api
+      LOG_PRETTY: 'false'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    # scrypt (N=2^17) uses ~128 MiB per concurrent hash and libuv runs up to 4 at once (≈512 MiB peak)
+    # on top of ~150 MiB for Node itself — do not set this below 1g. See docs/adr/0012.
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    pids_limit: 256
+    stop_grace_period: 30s # > SHUTDOWN_TIMEOUT_MS so in-flight requests can finish
+    ports:
+      - '127.0.0.1:${API_PORT:-4000}:4000' # loopback only: used by health checks, not by the internet
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
+
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE}:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://api:4000
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    pids_limit: 128
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-8080}:8080' # the load balancer's target
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }

@@ -1,0 +1,145 @@
+/*
+ * Design tokens — the only place raw colours, spacing, radii and type sizes are defined.
+ * Components use var(--…); nothing else hard-codes a value.
+ * Themes: light (default), dark. `data-theme="system"` follows the OS (see theme.jsx).
+ * Status colours always pair with text/icon (never colour alone) for accessibility.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand — teal, calm and clinical */
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+
+  /* Surfaces & text */
+  --color-bg: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f4f7;
+  --color-border: #d8dee4;
+  --color-border-strong: #b6c0ca;
+  --color-text: #17202a;
+  --color-text-muted: #55606d;
+  --color-text-inverse: #ffffff;
+  --color-focus: #0b6bcb;
+  --color-overlay: rgb(15 23 32 / 0.55);
+
+  /* Semantic */
+  --color-primary: var(--color-brand-700);
+  --color-primary-hover: var(--color-brand-800);
+  --color-primary-soft: var(--color-brand-50);
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-soft: #fef3f2;
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
+  --color-success: #166534;
+  --color-success-soft: #f0fdf4;
+  --color-info: #1d4ed8;
+  --color-info-soft: #eff6ff;
+
+  /* Sidebar */
+  --color-nav-bg: #0f2a2e;
+  --color-nav-text: #cfe3e2;
+  --color-nav-text-active: #ffffff;
+  --color-nav-active-bg: rgb(255 255 255 / 0.12);
+  --color-nav-heading: #7ea7a5;
+
+  /* Spacing (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape & depth */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-sm: 0 1px 2px rgb(15 23 32 / 0.06);
+  --shadow-md: 0 4px 16px rgb(15 23 32 / 0.12);
+  --shadow-lg: 0 12px 40px rgb(15 23 32 / 0.2);
+
+  /* Type */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  /* Layout */
+  --sidebar-width: 15rem;
+  --topbar-height: 3.5rem;
+  --content-max: 80rem;
+  --control-height: 2.5rem; /* ≥ 40px touch/click target */
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0e1418;
+  --color-surface: #151d23;
+  --color-surface-2: #1c262e;
+  --color-border: #2a3743;
+  --color-border-strong: #3b4b59;
+  --color-text: #e6edf3;
+  --color-text-muted: #9aa7b4;
+  --color-focus: #58a6ff;
+  --color-overlay: rgb(0 0 0 / 0.65);
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #5eead4;
+  --color-primary-soft: #0f2a2e;
+  --color-text-inverse: #04201d;
+  --color-danger: #f97066;
+  --color-danger-hover: #fda29b;
+  --color-danger-soft: #2d1513;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #2b2208;
+  --color-success: #4ade80;
+  --color-success-soft: #0d2615;
+  --color-info: #7aa7ff;
+  --color-info-soft: #101c33;
+  --color-nav-bg: #0a1a1d;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+    --color-bg: #0e1418;
+    --color-surface: #151d23;
+    --color-surface-2: #1c262e;
+    --color-border: #2a3743;
+    --color-border-strong: #3b4b59;
+    --color-text: #e6edf3;
+    --color-text-muted: #9aa7b4;
+    --color-focus: #58a6ff;
+    --color-overlay: rgb(0 0 0 / 0.65);
+    --color-primary: #2dd4bf;
+    --color-primary-hover: #5eead4;
+    --color-primary-soft: #0f2a2e;
+    --color-text-inverse: #04201d;
+    --color-danger: #f97066;
+    --color-danger-hover: #fda29b;
+    --color-danger-soft: #2d1513;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #2b2208;
+    --color-success: #4ade80;
+    --color-success-soft: #0d2615;
+    --color-info: #7aa7ff;
+    --color-info-soft: #101c33;
+    --color-nav-bg: #0a1a1d;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.6);
+  }
+}

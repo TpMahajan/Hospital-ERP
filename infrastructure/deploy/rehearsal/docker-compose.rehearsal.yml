@@ -1,0 +1,18 @@
+# Adds a throwaway MongoDB so the production compose file can be rehearsed on a laptop.
+services:
+  mongo:
+    image: mongo:8
+    healthcheck:
+      test:
+        ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ping:1}).ok ? quit(0) : quit(1)']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  api:
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports: !override [] # nothing needs to be published for the rehearsal's API
+  web:
+    ports: !override
+      - '127.0.0.1:${WEB_PORT:-18080}:8080'

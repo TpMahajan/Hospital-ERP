@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+coverage
+package-lock.json
+App
+docs/RBAC_MATRIX.md
+*.pdf
+Project Context.md
+Tech Stack.md
+Pages and Modules.md
+PHASE_ZERO_PROMPT.md

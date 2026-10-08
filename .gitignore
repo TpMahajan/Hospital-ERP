@@ -1,0 +1,41 @@
+# dependencies
+node_modules/
+
+# environment — never commit real values; only *.example files are tracked
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# build output
+dist/
+build/
+coverage/
+.vite/
+
+# logs and OS noise
+*.log
+.DS_Store
+
+# editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# deploy state written on target hosts
+.deploy/
+
+# Flutter / Dart (App)
+App/.dart_tool/
+App/.flutter-plugins*
+App/build/
+App/.pub-cache/
+App/.pub/
+App/ios/Pods/
+App/ios/.symlinks/
+App/ios/Flutter/ephemeral/
+App/android/.gradle/
+App/android/local.properties
+App/android/key.properties
+App/**/*.jks
+App/**/*.keystore

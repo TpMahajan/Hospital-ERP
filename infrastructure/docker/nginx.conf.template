@@ -1,0 +1,91 @@
+# Rendered at container start by the nginx image's envsubst (only ${API_UPSTREAM} is substituted;
+# nginx's own $variables are left alone). Listens on 8080 because the image runs as non-root.
+#
+# TLS terminates at the load balancer (AWS ALB). HSTS is therefore set THERE, not here.
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  server_tokens off;
+  client_max_body_size 1m;          # JSON API only; file uploads go straight to S3 via signed URLs
+
+  # --- security headers (apply to every response, including errors) -------------------------------
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+  add_header Cross-Origin-Opener-Policy "same-origin" always;
+  # Vite emits only external scripts/styles, so no 'unsafe-inline' is needed for scripts.
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # --- API + real-time → upstream ----------------------------------------------------------------
+  location /api/ {
+    # JSON compresses ~10x (the OPD board is ~230 kB raw for 250 patients and is refetched every 30 s and on every
+    # realtime signal). Authentication responses carry tokens in the body and are never compressed (BREACH); the rest
+    # of the API authenticates with a bearer header that a third-party page cannot make the browser send.
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types application/json;
+    if ($uri ~ ^/api/v1/auth/) {
+      gzip off;
+    }
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_read_timeout 60s;
+  }
+
+  location /socket.io/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_read_timeout 3600s;
+  }
+
+  # --- static SPA ---------------------------------------------------------------------------------
+  # Hashed build assets are immutable; index.html must always be revalidated so deploys take effect.
+  location /assets/ {
+    # Compress text assets (the main script shrinks ~70%).
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
+  }
+
+  location / {
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    try_files $uri /index.html;       # client-side routing
+  }
+}
