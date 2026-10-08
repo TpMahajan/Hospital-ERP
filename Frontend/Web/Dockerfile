@@ -19,7 +19,7 @@ ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build -w Frontend/Web
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 # Apply OS security patches published since the base image was built, then drop back to the
 # unprivileged user the image is designed to run as.
 USER root
