@@ -30,7 +30,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build & push API
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: Backend/Dockerfile
@@ -38,7 +38,7 @@ jobs:
           tags: ghcr.io/${{ github.repository_owner }}/hospital-erp-api:${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha,scope=api
       - name: Build & push web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: Frontend/Web/Dockerfile
