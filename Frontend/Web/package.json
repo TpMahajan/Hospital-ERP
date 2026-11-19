@@ -14,18 +14,18 @@
   },
   "dependencies": {
     "@hospital-erp/shared": "*",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router": "^7.18.4",
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.7",
+    "@testing-library/user-event": "^14.6.12",
     "@vitejs/plugin-react": "^5.2.0",
     "jsdom": "^27.0.0",
     "vite": "^7.3.6",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.0"
   }
 }
